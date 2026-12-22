@@ -1,7 +1,7 @@
 
 Handles  NPM(K)    PM(K)      WS(K)     CPU(s)     Id  SI ProcessName                                                  
 -------  ------    -----      -----     ------     --  -- -----------                                                  
-    364      19     5824      34216       0.16   7896   2 todonote                                                     
+    366      19     6800      34136       0.17   7032   2 todonote                                                     
 
 
 
@@ -12,8 +12,8 @@ Handles  NPM(K)    PM(K)      WS(K)     CPU(s)     Id  SI ProcessName
 
 Mode                 LastWriteTime         Length Name                                                                 
 ----                 -------------         ------ ----                                                                 
--a----        12/22/2026  11:47 PM       11509760 todonote.exe                                                         
--a----        12/22/2026  11:47 PM          79954 uninstall.exe                                                        
+-a----        12/22/2026  11:51 PM       11509760 todonote.exe                                                         
+-a----        12/22/2026  11:52 PM          80046 uninstall.exe                                                        
 
 
 
