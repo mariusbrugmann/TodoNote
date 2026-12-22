@@ -1,0 +1,153 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+
+@custom-variant dark (@media (prefers-color-scheme: dark));
+
+/* Neutral surfaces, with the system accent for whatever is active. */
+:root {
+  --brand: var(--system-light, #2f6fe4);
+  --brand-foreground: var(--system-light-ink, #ffffff);
+  --background: #f4f4f6;
+  --grid: rgb(30 32 44 / 0.19);
+  --panel: rgb(252 252 253 / 0.86);
+  --card: #ffffff;
+  --card-hover: #f8f8fa;
+  --popup: #ffffff;
+  --foreground: #1b1c20;
+  --muted: #ececf0;
+  --muted-foreground: #5d606b;
+  --accent: rgb(20 22 34 / 0.07);
+  --border: rgb(20 22 34 / 0.12);
+  --input: rgb(20 22 34 / 0.22);
+  --danger: #b3261e;
+  --danger-soft: rgb(196 43 28 / 0.11);
+  --soon: #7a5200;
+  --soon-soft: rgb(222 154 20 / 0.2);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --brand: var(--system-dark, #7fb0ff);
+    --brand-foreground: var(--system-dark-ink, #000000);
+    --background: #0b0b0d;
+    --grid: rgb(255 255 255 / 0.3);
+    --panel: rgb(21 21 25 / 0.88);
+    --card: #26262c;
+    --card-hover: #2e2e35;
+    --popup: #1e1e23;
+    --foreground: #f2f2f5;
+    --muted: #2a2a30;
+    --muted-foreground: #a3a4ae;
+    --accent: rgb(255 255 255 / 0.08);
+    --border: rgb(255 255 255 / 0.1);
+    --input: rgb(255 255 255 / 0.2);
+    --danger: #ff9c94;
+    --danger-soft: rgb(255 90 78 / 0.2);
+    --soon: #ffcf70;
+    --soon-soft: rgb(255 184 46 / 0.18);
+  }
+}
+
+[data-note="blue"] {
+  --note: #5b93f5;
+}
+[data-note="yellow"] {
+  --note: #eab02e;
+}
+[data-note="orange"] {
+  --note: #f0803c;
+}
+[data-note="pink"] {
+  --note: #e8629a;
+}
+[data-note="purple"] {
+  --note: #9775f0;
+}
+[data-note="green"] {
+  --note: #3db67a;
+}
+[data-note="plain"] {
+  --note: #8b8d98;
+}
+
+@theme inline {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --color-background: var(--background);
+  --color-card: var(--card);
+  --color-panel: var(--panel);
+  --color-card-hover: var(--card-hover);
+  --color-popup: var(--popup);
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--brand);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-soon: var(--soon);
+  --color-soon-soft: var(--soon-soft);
+  --color-note: var(--note);
+  --animate-panel: panel-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-pop: pop-in 130ms ease-out;
+}
+
+@keyframes panel-in {
+  from {
+    transform: translateX(32px);
+    opacity: 0;
+  }
+}
+@keyframes pop-in {
+  from {
+    transform: scale(0.97);
+    opacity: 0;
+  }
+}
+
+/* The grid is a mask, so its color can follow light and dark mode. */
+.grid-backdrop {
+  background: var(--grid);
+  -webkit-mask: url("./assets/grid.svg") center top / 616px 396px;
+  mask: url("./assets/grid.svg") center top / 616px 396px;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    overflow: hidden;
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    -webkit-font-smoothing: antialiased;
+    cursor: default;
+  }
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 1px;
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--input) transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
+}
