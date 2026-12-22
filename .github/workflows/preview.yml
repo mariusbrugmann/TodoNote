@@ -1,0 +1,46 @@
+name: Preview installers
+on:
+  push:
+    branches: [claude/installer-preview]
+permissions:
+  contents: write
+jobs:
+  windows:
+    if: ${{ !startsWith(github.event.head_commit.message, 'shots') }}
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: src-tauri, prefix-key: v0-rust-build }
+      - run: npm ci
+      - run: npm run tauri build
+      - run: ./preview.ps1
+        shell: powershell
+      - &push
+        name: Push screenshots
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p /tmp/s && cp shots/* /tmp/s/ && git config user.name ci && git config user.email ci@localhost
+          git fetch origin claude/installer-preview && git checkout -f -B claude/installer-preview FETCH_HEAD
+          mkdir -p shots && cp /tmp/s/* shots/ && git add -f shots && git commit -m "shots ${{ runner.os }}" && git push origin HEAD:claude/installer-preview
+  mac:
+    if: ${{ !startsWith(github.event.head_commit.message, 'shots') }}
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - uses: dtolnay/rust-toolchain@stable
+      - run: npm ci
+      - run: npm run tauri build
+        env: { TAURI_BUNDLER_DMG_IGNORE_CI: "true" }
+      - run: |
+          mkdir -p shots; open src-tauri/target/release/bundle/dmg/*.dmg; sleep 12; screencapture -x shots/mac-dmg.png || true
+          ls -la /Volumes/TodoNote* > shots/mac.txt; ls -laR /Volumes/TodoNote*/.background >> shots/mac.txt || true
+          cp -R /Volumes/TodoNote*/TodoNote.app /Applications/; codesign -dv /Applications/TodoNote.app 2>> shots/mac.txt || true
+          open /Applications/TodoNote.app; sleep 8; pgrep -l todonote >> shots/mac.txt || echo "not running" >> shots/mac.txt; screencapture -x shots/mac-app.png || true
+      - *push
