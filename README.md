@@ -6,9 +6,9 @@ Light and dark mode follow your system. On Windows the accent color does too, an
 
 ## Installers
 
-Every push to `main` builds the installers and puts them in a draft on the **Releases** page: `-setup.exe` for Windows, `.dmg` for Mac, `.deb` and `.AppImage` for Linux. Publish the draft when you are ready. For the next release, raise `version` in `src-tauri/tauri.conf.json`.
+Every push to `main` builds the installers: `-setup.exe` for Windows, `.dmg` for Mac, `.deb` and `.AppImage` for Linux. Open the latest run under **Actions**, download them from **Artifacts** and attach them to a release. For the next release, raise `version` in `src-tauri/tauri.conf.json` first.
 
-They are not signed with a paid certificate, so Windows and macOS warn the first time someone opens them. The release notes explain how to continue.
+They are not signed with a paid certificate, so Windows and macOS warn the first time someone opens them. `.github/release-notes.md` has text for the release page that explains how to continue.
 
 Their look comes from `src-tauri/installer`.
 

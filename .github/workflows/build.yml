@@ -1,7 +1,5 @@
-# Tests TodoNote, builds its installers on each system and puts them in a draft
-# release for the version in tauri.conf.json. Only people who can edit the
-# repository see a draft. Once that version is published, later builds leave it
-# alone, so raise the version to get a new draft.
+# Tests TodoNote and builds its installers on each system. Download them from
+# the run's "Artifacts" section and attach them to a release.
 name: Build installers
 
 on:
@@ -14,36 +12,10 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: write
-
-env:
-  GH_TOKEN: ${{ github.token }}
-  GH_REPO: ${{ github.repository }}
+  contents: read
 
 jobs:
-  draft:
-    runs-on: ubuntu-latest
-    outputs:
-      tag: ${{ steps.draft.outputs.tag }}
-    steps:
-      - uses: actions/checkout@v7
-      - id: draft
-        run: |
-          version=$(jq -r .version src-tauri/tauri.conf.json)
-          state=$(gh release view "v$version" --json isDraft --jq .isDraft || echo none)
-          if [ "$state" = false ]; then
-            echo "::notice::v$version is already published, so its files stay as they are."
-            exit 0
-          fi
-          if [ "$state" = none ]; then
-            gh release create "v$version" --draft --title "TodoNote $version" --target "$GITHUB_SHA" --notes-file .github/release-notes.md
-          else
-            gh release edit "v$version" --target "$GITHUB_SHA"
-          fi
-          echo "tag=v$version" >> "$GITHUB_OUTPUT"
-
   build:
-    needs: draft
     strategy:
       fail-fast: false
       matrix:
@@ -88,7 +60,3 @@ jobs:
           name: TodoNote-${{ matrix.name }}
           path: installers/*
           if-no-files-found: error
-      - name: Add them to the draft release
-        if: needs.draft.outputs.tag
-        shell: bash
-        run: gh release upload "${{ needs.draft.outputs.tag }}" installers/* --clobber
