@@ -81,7 +81,7 @@ jobs:
         shell: bash
         run: |
           mkdir installers
-          find src-tauri/target -path '*/release/bundle/*' \( -name '*-setup.exe' -o -name '*.dmg' -o -name '*.deb' -o -name '*.AppImage' \) -exec cp {} installers/ \;
+          find src-tauri/target -path '*/release/bundle/*' \( -name 'TodoNote_*-setup.exe' -o -name 'TodoNote_*.dmg' -o -name 'TodoNote_*.deb' -o -name 'TodoNote_*.AppImage' \) -exec cp {} installers/ \;
           ls -l installers
       - uses: actions/upload-artifact@v7
         with:
