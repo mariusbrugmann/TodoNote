@@ -27,8 +27,6 @@
 !define MUI_FINISHPAGE_TITLE "TodoNote is ready"
 !define MUI_FINISHPAGE_TEXT "Name your first project and start adding todos."
 
-BrandingText "TodoNote"
-
 !macro DARK_FUNCTIONS UN
   ; The window frame: title bar, buttons and footer.
   Function ${UN}DarkWindow
@@ -44,15 +42,6 @@ BrandingText "TodoNote"
       System::Call 'uxtheme::SetWindowTheme(p $1, w "DarkMode_Explorer", p 0)'
       SetCtlColors $1 ${DARK_TEXT} ${DARK_BG}
     ${Next}
-    GetDlgItem $1 $HWNDPARENT 1028
-    SetCtlColors $1 ${DARK_QUIET} ${DARK_BG}
-    GetDlgItem $1 $HWNDPARENT 1256
-    SetCtlColors $1 ${DARK_QUIET} ${DARK_BG}
-    ; The light divider lines.
-    GetDlgItem $1 $HWNDPARENT 1035
-    ShowWindow $1 0
-    GetDlgItem $1 $HWNDPARENT 1036
-    ShowWindow $1 0
     Pop $1
     Pop $0
   FunctionEnd
@@ -63,11 +52,44 @@ BrandingText "TodoNote"
     Push $1
     Push $2
     Push $3
-    FindWindow $0 "#32770" "" $HWNDPARENT
-    SetCtlColors $0 ${DARK_TEXT} ${DARK_BG}
+    ; MUI shows these again on every page: the "Nullsoft" footer and the
+    ; light divider lines.
+    ${ForEach} $0 1 5 + 1
+      ${Select} $0
+        ${Case} 1
+          GetDlgItem $1 $HWNDPARENT 1028
+        ${Case} 2
+          GetDlgItem $1 $HWNDPARENT 1256
+        ${Case} 3
+          GetDlgItem $1 $HWNDPARENT 1035
+        ${Case} 4
+          GetDlgItem $1 $HWNDPARENT 1036
+        ${Case} 5
+          GetDlgItem $1 $HWNDPARENT 1045
+      ${EndSelect}
+      ShowWindow $1 0
+    ${Next}
+    ; The previous page can still exist here, so style every page there is.
+    StrCpy $0 0
+    ${Do}
+      System::Call 'user32::FindWindowExW(p $HWNDPARENT, p r0, w "#32770", p 0) p .r0'
+      ${If} $0 P= 0
+        ${ExitDo}
+      ${EndIf}
+      SetCtlColors $0 ${DARK_TEXT} ${DARK_BG}
+      Call ${UN}DarkControls
+    ${Loop}
+    Pop $3
+    Pop $2
+    Pop $1
+    Pop $0
+  FunctionEnd
+
+  ; Every control in the page $0. Uses $1 to $3.
+  Function ${UN}DarkControls
     StrCpy $1 0
     ${Do}
-      System::Call 'user32::FindWindowExW(p $0, p $1, p 0, p 0) p .r1'
+      System::Call 'user32::FindWindowExW(p $0, p r1, p 0, p 0) p .r1'
       ${If} $1 P= 0
         ${ExitDo}
       ${EndIf}
@@ -79,12 +101,17 @@ BrandingText "TodoNote"
           ${If} $3 <= 1
             System::Call 'uxtheme::#133(p $1, i 1)'
             System::Call 'uxtheme::SetWindowTheme(p $1, w "DarkMode_Explorer", p 0)'
+          ${ElseIf} $3 = 7
+            ; The frame around the folder field.
+            ShowWindow $1 0
           ${Else}
-            ; Themed checkboxes, radios and frames ignore the text color.
+            ; Themed checkboxes and radios ignore the text color.
             System::Call 'uxtheme::SetWindowTheme(p $1, w " ", w " ")'
           ${EndIf}
           SetCtlColors $1 ${DARK_TEXT} ${DARK_BG}
         ${Case} "Edit"
+          System::Call 'uxtheme::#133(p $1, i 1)'
+          System::Call 'uxtheme::SetWindowTheme(p $1, w "DarkMode_CFD", p 0)'
           SetCtlColors $1 ${DARK_TEXT} ${DARK_FIELD}
         ${Case} "Static"
           ; Leave pictures alone.
@@ -99,10 +126,6 @@ BrandingText "TodoNote"
           SendMessage $1 0x2001 0 ${DARK_TRACK_BGR}
       ${EndSelect}
     ${Loop}
-    Pop $3
-    Pop $2
-    Pop $1
-    Pop $0
   FunctionEnd
 !macroend
 !insertmacro DARK_FUNCTIONS ""
