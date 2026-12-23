@@ -31,21 +31,21 @@ Var SmallFont
 !macro ART scale kind
   ${If} $Scale = ${scale}
     !if "${kind}" == "install"
-      File "/oname=$PLUGINSDIR\start.bmp" "${TAURIDIR}/installer/${scale}/start.bmp"
-      File "/oname=$PLUGINSDIR\install.bmp" "${TAURIDIR}/installer/${scale}/install.bmp"
-      File "/oname=$PLUGINSDIR\update.bmp" "${TAURIDIR}/installer/${scale}/update.bmp"
-      File "/oname=$PLUGINSDIR\reinstall.bmp" "${TAURIDIR}/installer/${scale}/reinstall.bmp"
-      File "/oname=$PLUGINSDIR\shortcut0.bmp" "${TAURIDIR}/installer/${scale}/shortcut0.bmp"
-      File "/oname=$PLUGINSDIR\shortcut1.bmp" "${TAURIDIR}/installer/${scale}/shortcut1.bmp"
-      File "/oname=$PLUGINSDIR\folder.bmp" "${TAURIDIR}/installer/${scale}/folder.bmp"
+      File "/oname=$PLUGINSDIR\start.bmp" "${TAURIDIR}\installer\${scale}\start.bmp"
+      File "/oname=$PLUGINSDIR\install.bmp" "${TAURIDIR}\installer\${scale}\install.bmp"
+      File "/oname=$PLUGINSDIR\update.bmp" "${TAURIDIR}\installer\${scale}\update.bmp"
+      File "/oname=$PLUGINSDIR\reinstall.bmp" "${TAURIDIR}\installer\${scale}\reinstall.bmp"
+      File "/oname=$PLUGINSDIR\shortcut0.bmp" "${TAURIDIR}\installer\${scale}\shortcut0.bmp"
+      File "/oname=$PLUGINSDIR\shortcut1.bmp" "${TAURIDIR}\installer\${scale}\shortcut1.bmp"
+      File "/oname=$PLUGINSDIR\folder.bmp" "${TAURIDIR}\installer\${scale}\folder.bmp"
     !else
-      File "/oname=$PLUGINSDIR\start.bmp" "${TAURIDIR}/installer/${scale}/remove.bmp"
-      File "/oname=$PLUGINSDIR\uninstall.bmp" "${TAURIDIR}/installer/${scale}/uninstall.bmp"
-      File "/oname=$PLUGINSDIR\keep.bmp" "${TAURIDIR}/installer/${scale}/keep.bmp"
-      File "/oname=$PLUGINSDIR\data0.bmp" "${TAURIDIR}/installer/${scale}/data0.bmp"
-      File "/oname=$PLUGINSDIR\data1.bmp" "${TAURIDIR}/installer/${scale}/data1.bmp"
+      File "/oname=$PLUGINSDIR\start.bmp" "${TAURIDIR}\installer\${scale}\remove.bmp"
+      File "/oname=$PLUGINSDIR\uninstall.bmp" "${TAURIDIR}\installer\${scale}\uninstall.bmp"
+      File "/oname=$PLUGINSDIR\keep.bmp" "${TAURIDIR}\installer\${scale}\keep.bmp"
+      File "/oname=$PLUGINSDIR\data0.bmp" "${TAURIDIR}\installer\${scale}\data0.bmp"
+      File "/oname=$PLUGINSDIR\data1.bmp" "${TAURIDIR}\installer\${scale}\data1.bmp"
     !endif
-    File "/oname=$PLUGINSDIR\close.bmp" "${TAURIDIR}/installer/${scale}/close.bmp"
+    File "/oname=$PLUGINSDIR\close.bmp" "${TAURIDIR}\installer\${scale}\close.bmp"
   ${EndIf}
 !macroend
 

@@ -231,7 +231,7 @@ VIAddVersionKey "ProductVersion" "${VERSION}"
 !include "pages\reinstall.nsh"
 ; Declares the variable that says whether uninstalling also deletes the notes.
 !include "pages\uninstall-confirm.nsh"
-!include "${TAURIDIR}/installer/window.nsh"
+!include "${TAURIDIR}\installer\window.nsh"
 Page custom StartPage
 
 !define MUI_PAGE_CUSTOMFUNCTION_PRE Skip
