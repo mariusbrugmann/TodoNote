@@ -21,7 +21,8 @@ jobs:
       matrix:
         include:
           - { os: windows-latest, name: Windows, args: "" }
-          - { os: macos-latest, name: macOS, args: "--target universal-apple-darwin", targets: "aarch64-apple-darwin,x86_64-apple-darwin" }
+          # Intel machines have a much shorter queue. The app still runs on both kinds of Mac.
+          - { os: macos-15-intel, name: macOS, args: "--target universal-apple-darwin", targets: "aarch64-apple-darwin,x86_64-apple-darwin" }
           - { os: ubuntu-22.04, name: Linux, args: "" }
     runs-on: ${{ matrix.os }}
     steps:
