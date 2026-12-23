@@ -18,11 +18,11 @@ Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\DWM' AccentColor 0xff1a7ae8
 & .\old.exe /S | Out-Null; $n=0; while(-not (Test-Path "$dir\todonote.exe") -and $n++ -lt 20){sleep 1}
 Start-Process "$dir\todonote.exe"; sleep 14; $r=Win todonote; Keys 'Old project{ENTER}'; sleep 2; Snap 01-old
 Write-Host "app open while updating: $([bool](Get-Process todonote -EA 0))"
-Start-Process .\setup.exe; sleep 3; $r=Win setup; Snap 02-update; Keys '{ENTER}'; sleep 2; Snap 03-updating; sleep 2; Keys '{ENTER}'; sleep 1; Snap 04-app-starting; sleep 9
+Start-Process .\setup.exe; sleep 3; $r=Win setup; Snap 02-update; Keys '{ENTER}'; foreach($k in 1..8){Snap "03-updating$k"; sleep -m 500}; sleep 7
 Write-Host "version $((gp $un).DisplayVersion); running: $([bool](Get-Process todonote -EA 0))"; $r=Win todonote; Snap 05-updated
 Keys '^1'; sleep 1; Snap 06-notes
 [W]::SetForegroundWindow((Get-Process todonote|?{$_.MainWindowHandle -ne 0}|select -First 1).MainWindowHandle)|Out-Null
-Click $r 90 170; Snap 07-add; Keys 'Design levels{ENTER}'; Keys '{ESC}'; sleep 1; Click $r 90 170; sleep 1; Snap 08-page
+Click $r 90 202; Snap 07-add; Keys 'Design levels{ENTER}'; Keys '{ESC}'; sleep 1; Click $r 90 202; sleep 1; Snap 08-page
 $i=New-Object Drawing.Bitmap 400,180;$g=[Drawing.Graphics]::FromImage($i);$g.Clear([Drawing.Color]::SteelBlue);[System.Windows.Forms.Clipboard]::SetImage($i)
 Click $r 640 420; Keys 'Pasted from the clipboard:{ENTER}'; Keys '^v'; sleep 2; Snap 09-pasted
 Keys '^2'; sleep 1; Snap 10-board; Keys '^3'; sleep 1; Snap 11-calendar
