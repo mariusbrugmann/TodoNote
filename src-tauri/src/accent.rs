@@ -36,6 +36,13 @@ mod system {
         from(&UISettings::new().ok()?).ok()
     }
 
+    /// Windows reports a black background in dark mode and a white one in light mode.
+    pub fn is_dark() -> bool {
+        UISettings::new()
+            .and_then(|settings| settings.GetColorValue(UIColorType::Background))
+            .is_ok_and(|c| c.R < 128)
+    }
+
     /// Kept for as long as the app runs, because dropping it ends the updates.
     struct Watcher(#[allow(dead_code)] UISettings);
 
@@ -57,6 +64,9 @@ mod system {
         assert_eq!((accent.light_mode.len(), accent.dark_mode.len()), (7, 7));
     }
 }
+
+#[cfg(windows)]
+pub use system::is_dark;
 
 #[tauri::command]
 pub fn get_accent() -> Option<Accent> {

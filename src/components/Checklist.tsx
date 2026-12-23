@@ -21,18 +21,10 @@ export function Checklist({ card }: { card: Card }) {
   const add = async (index: number) => setFocusId(await addItem(card.id, "", index));
 
   return (
-    <section>
-      <div className="flex items-baseline gap-2">
-        <h3 className="text-[13px] font-semibold">Checklist</h3>
-        {list.length > 0 && (
-          <span className="text-xs text-muted-foreground tabular-nums">
-            {done}/{list.length}
-          </span>
-        )}
-      </div>
-      <ul className="mt-1">
+    <section aria-label="Checklist">
+      <ul aria-label={`Checklist, ${done} of ${list.length} done`}>
         {list.map((item, i) => (
-          <li key={item.id} className="group flex items-center gap-2">
+          <li key={item.id} className="group flex items-center gap-2.5">
             <button
               type="button"
               role="checkbox"
@@ -67,7 +59,7 @@ export function Checklist({ card }: { card: Card }) {
                 }
               }}
               className={cn(
-                "h-8 min-w-0 flex-1 rounded-[6px] bg-transparent px-1 text-[13px] placeholder:text-muted-foreground",
+                "h-9 min-w-0 flex-1 rounded-[6px] bg-transparent px-1 text-[15.5px] placeholder:text-muted-foreground",
                 item.done && "text-muted-foreground line-through",
               )}
             />

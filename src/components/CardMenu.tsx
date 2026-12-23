@@ -44,7 +44,7 @@ function Items({ card }: { card: Card }) {
   return (
     <>
       <Context.Item className={MENU_ITEM} onSelect={() => openCard(card.id)}>
-        <Pencil /> Edit
+        <Pencil /> Open
       </Context.Item>
       <Context.Separator className={LINE} />
       {quick.map(([label, key]) => (

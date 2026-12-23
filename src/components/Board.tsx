@@ -2,7 +2,7 @@ import { AnimatePresence, LayoutGroup, motion, useMotionValue, useReducedMotion 
 import { Plus } from "lucide-react";
 import * as Context from "@radix-ui/react-context-menu";
 import * as React from "react";
-import { createCard, createColumn, moveCard, openCard, recordMove, slotOf, useStore } from "@/lib/store";
+import { createCard, createColumn, moveCard, openCard, recordMove, shownCard, slotOf, useStore } from "@/lib/store";
 import { titleOf, type Card, type Slot } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { CardFace } from "./CardFace";
@@ -11,7 +11,9 @@ import { ColumnHeader } from "./ColumnHeader";
 import { NameField } from "./ui";
 
 /*
-  Drag and drop, adapted from the Liro UI Kanban Board on 21st.dev.
+  Drag and drop, adapted from the Liro UI Kanban Board on 21st.dev. The same
+  code draws the board, with columns side by side, and the list in the notes
+  view, with the columns under each other.
 
   It uses raw pointer events. The held card leaves its list and follows the
   pointer, and a gap opens where it would land. Card midpoints are measured
@@ -22,23 +24,23 @@ import { NameField } from "./ui";
   Space drops it and Escape puts it back.
 */
 
-const GAP = 8;
 const DRAG_THRESHOLD = 5;
 const FLOW = { type: "spring", stiffness: 420, damping: 36, mass: 0.9 } as const;
 const LIFT = { type: "spring", stiffness: 520, damping: 34, mass: 0.7 } as const;
 
 type Drag = { id: number; width: number; height: number; offsetX: number; offsetY: number };
 
-export function Board() {
+export function Board({ list: asList = false }: { list?: boolean }) {
   const columns = useStore((s) => s.columns);
   const cards = useStore((s) => s.cards);
-  const openId = useStore((s) => s.openCardId);
+  const openId = useStore((s) => shownCard(s)?.id);
   const still = !!useReducedMotion();
 
   const [drag, setDrag] = React.useState<Drag | null>(null);
   const [slot, setSlot] = React.useState<Slot | null>(null);
   const [held, setHeld] = React.useState<{ id: number; from: Slot } | null>(null);
   const [message, setMessage] = React.useState("");
+  const [addingTo, setAddingTo] = React.useState<number | null>(null);
   const [addingColumn, setAddingColumn] = React.useState(false);
   const x = useMotionValue(0);
   const y = useMotionValue(0);
@@ -68,7 +70,7 @@ export function Board() {
       const middles: number[] = [];
       list.querySelectorAll<HTMLElement>("[data-card]").forEach((el) => {
         const r = el.getBoundingClientRect();
-        if (Number(el.dataset.card) === dragged) removed = r.height + GAP;
+        if (Number(el.dataset.card) === dragged) removed = r.height + (asList ? 1 : 8);
         else middles.push(r.top - top - removed + r.height / 2);
       });
       result.set(columnId, middles);
@@ -92,7 +94,9 @@ export function Board() {
       let nearest = Infinity;
       columnEls.current.forEach((el, key) => {
         const r = el.getBoundingClientRect();
-        const distance = Math.max(r.left - pointer.x, pointer.x - r.right, 0);
+        const distance = asList
+          ? Math.max(r.top - pointer.y, pointer.y - r.bottom, 0)
+          : Math.max(r.left - pointer.x, pointer.x - r.right, 0);
         if (distance < nearest) {
           nearest = distance;
           columnId = key;
@@ -121,7 +125,8 @@ export function Board() {
       const list = lists.current.get(target.columnId);
       if (board) {
         const r = board.getBoundingClientRect();
-        board.scrollLeft += speed(pointer.x, r.left, r.right);
+        if (asList) board.scrollTop += speed(pointer.y, r.top, r.bottom);
+        else board.scrollLeft += speed(pointer.x, r.left, r.right);
       }
       if (list && list.scrollHeight > list.clientHeight) {
         const r = list.getBoundingClientRect();
@@ -222,6 +227,13 @@ export function Board() {
       const side =
         e.key === "ArrowLeft" ? columns[column - 1] : e.key === "ArrowRight" ? columns[column + 1] : null;
       if (side) to = { columnId: side.id, index: Math.min(at.index, count(side.id)) };
+      // In the list, going past the end of a group enters the next one.
+      const above = columns[column - 1];
+      const below = columns[column + 1];
+      if (asList && above && e.key === "ArrowUp" && at.index === 0)
+        to = { columnId: above.id, index: count(above.id) };
+      if (asList && below && e.key === "ArrowDown" && at.index === count(at.columnId) - 1)
+        to = { columnId: below.id, index: 0 };
       moveCard(card.id, to);
       setMessage(`${titleOf(card)} is in ${place(to)}.`);
     }
@@ -235,8 +247,11 @@ export function Board() {
         ref={track}
         layoutScroll
         role="group"
-        aria-label="Board"
-        className="flex h-full items-start gap-3 overflow-x-auto px-5 pb-4"
+        aria-label={asList ? "Todos" : "Board"}
+        className={cn(
+          "flex h-full",
+          asList ? "flex-col gap-4 overflow-x-hidden overflow-y-auto px-3.5 pb-6" : "items-start gap-5 overflow-x-auto px-5.5 pb-4",
+        )}
       >
         <LayoutGroup>
           {columns.map((column, i) => {
@@ -252,18 +267,28 @@ export function Board() {
                   return () => void columnEls.current.delete(column.id);
                 }}
                 className={cn(
-                  "flex max-h-full w-[290px] shrink-0 flex-col rounded-[14px] border bg-panel p-2 transition-colors duration-200",
-                  gapAt < 0 ? "border-border" : "border-brand",
+                  "flex shrink-0 flex-col",
+                  !asList && "max-h-full w-[284px]",
                 )}
               >
-                <ColumnHeader column={column} index={i} count={shown.length + (gapAt < 0 ? 0 : 1)} />
+                <ColumnHeader
+                  column={column}
+                  index={i}
+                  count={shown.length + (gapAt < 0 ? 0 : 1)}
+                  asList={asList}
+                  onAdd={() => setAddingTo(column.id)}
+                />
                 <motion.div
                   layoutScroll
                   ref={(el) => {
                     if (el) lists.current.set(column.id, el);
                     return () => void lists.current.delete(column.id);
                   }}
-                  className="relative flex min-h-2 flex-col gap-2 overflow-x-hidden overflow-y-auto p-1"
+                  className={cn(
+                    "relative flex min-h-2 flex-col",
+                    // The list scrolls as a whole, a board column on its own.
+                    asList ? "gap-px" : "-mx-1 gap-2 overflow-x-hidden overflow-y-auto p-1",
+                  )}
                 >
                   {shown.map((card, n) => (
                     <Context.Root key={card.id}>
@@ -279,6 +304,7 @@ export function Board() {
                           data-card={card.id}
                           tabIndex={0}
                           role="button"
+                          aria-current={asList && openId === card.id ? "true" : undefined}
                           aria-roledescription="Draggable todo"
                           aria-label={`${titleOf(card)}. Enter opens it, Space picks it up.`}
                           onPointerDown={(e) => press(e, card.id)}
@@ -287,10 +313,15 @@ export function Board() {
                           onBlur={(e) => e.relatedTarget && drop()}
                           className={cn(
                             "shrink-0 cursor-grab touch-none rounded-[9px]",
-                            (held?.id === card.id || openId === card.id) && "ring-2 ring-ring",
+                            held?.id === card.id && "ring-2 ring-ring",
                           )}
                         >
-                          <CardFace card={card} finished={column.isDone} />
+                          <CardFace
+                            card={card}
+                            finished={column.isDone}
+                            row={asList}
+                            open={asList && openId === card.id}
+                          />
                         </motion.div>
                       </Context.Trigger>
                       <CardMenu card={card} />
@@ -300,9 +331,14 @@ export function Board() {
                 </motion.div>
                 <AddCard
                   columnId={column.id}
+                  open={addingTo === column.id}
+                  // In the list only the first group spells it out. The others have a plus.
+                  hidden={asList && i > 0}
+                  onOpen={() => setAddingTo(column.id)}
+                  onClose={() => setAddingTo((id) => (id === column.id ? null : id))}
                   onAdded={() => {
                     const list = lists.current.get(column.id);
-                    list?.scrollTo({ top: list.scrollHeight });
+                    list?.lastElementChild?.scrollIntoView({ block: "nearest" });
                   }}
                 />
               </section>
@@ -310,15 +346,18 @@ export function Board() {
           })}
         </LayoutGroup>
 
-        <div className="w-[200px] shrink-0">
+        <div className={cn("w-[200px] shrink-0", asList && "hidden")}>
           {addingColumn ? (
             <NameField
               label="Column name"
               placeholder="Column name"
-              className="h-10"
+              className="h-9"
               onSave={async (name) => {
                 await createColumn(name);
-                requestAnimationFrame(() => track.current?.scrollTo({ left: track.current.scrollWidth }));
+                requestAnimationFrame(() => {
+                  const board = track.current;
+                  board?.scrollTo({ left: board.scrollWidth });
+                });
               }}
               onClose={() => setAddingColumn(false)}
             />
@@ -326,7 +365,7 @@ export function Board() {
             <button
               type="button"
               onClick={() => setAddingColumn(true)}
-              className="flex h-10 w-full items-center gap-2 rounded-[12px] px-3 text-[13px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              className="flex h-9 w-full items-center gap-2 rounded-[9px] px-2 text-[13px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
             >
               <Plus aria-hidden className="size-4" />
               Add column
@@ -345,7 +384,11 @@ export function Board() {
             transition={LIFT}
             className="pointer-events-none fixed top-0 left-0 z-50"
           >
-            <CardFace card={dragged} floating />
+            <CardFace
+              card={dragged}
+              finished={columns.find((c) => c.id === dragged.columnId)?.isDone}
+              floating
+            />
           </motion.div>
         )}
       </AnimatePresence>
@@ -366,8 +409,16 @@ function Gap({ height }: { height: number }) {
   );
 }
 
-function AddCard({ columnId, onAdded }: { columnId: number; onAdded: () => void }) {
-  const [open, setOpen] = React.useState(false);
+type AddCardProps = {
+  columnId: number;
+  open: boolean;
+  hidden: boolean;
+  onOpen: () => void;
+  onClose: () => void;
+  onAdded: () => void;
+};
+
+function AddCard({ columnId, open, hidden, onOpen, onClose, onAdded }: AddCardProps) {
   const [title, setTitle] = React.useState("");
 
   const add = async () => {
@@ -378,12 +429,13 @@ function AddCard({ columnId, onAdded }: { columnId: number; onAdded: () => void 
     requestAnimationFrame(onAdded);
   };
 
+  if (!open && hidden) return null;
   if (!open) {
     return (
       <button
         type="button"
-        onClick={() => setOpen(true)}
-        className="mx-1 mt-1 flex h-9 shrink-0 items-center gap-2 rounded-[9px] border border-border px-2.5 text-[13px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+        onClick={onOpen}
+        className="mt-1 flex h-9 shrink-0 items-center gap-2 rounded-[9px] px-2 text-[13px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
       >
         <Plus aria-hidden className="size-4" />
         Add todo
@@ -400,17 +452,17 @@ function AddCard({ columnId, onAdded }: { columnId: number; onAdded: () => void 
       onChange={(e) => setTitle(e.target.value)}
       onBlur={() => {
         add();
-        setOpen(false);
+        onClose();
       }}
       onKeyDown={(e) => {
         if (e.key === "Enter" && !e.nativeEvent.isComposing) add();
         if (e.key === "Escape") {
           e.preventDefault();
           setTitle("");
-          setOpen(false);
+          onClose();
         }
       }}
-      className="mx-1 mt-1 h-9 shrink-0 rounded-[9px] border border-input bg-card px-2.5 text-[13px] placeholder:text-muted-foreground"
+      className="mt-1 h-9 shrink-0 rounded-[9px] border border-input bg-card px-2.5 text-[13px] placeholder:text-muted-foreground"
     />
   );
 }

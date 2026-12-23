@@ -5,7 +5,11 @@
 
 use rusqlite::{params, Connection, OptionalExtension, Row};
 use serde::{Deserialize, Serialize};
-use std::{collections::HashMap, fmt, path::Path};
+use std::{
+    collections::{HashMap, HashSet},
+    fmt,
+    path::Path,
+};
 
 #[derive(Debug)]
 pub enum Error {
@@ -92,9 +96,23 @@ pub struct TrashedCard {
     pub project_name: String,
 }
 
-const SCHEMA_VERSION: i64 = 1;
+/// A todo with a deadline, from any project, for the calendar.
+#[derive(Serialize, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct DueCard {
+    pub id: i64,
+    pub title: String,
+    pub color: String,
+    pub due: String,
+    pub is_done: bool,
+    pub project_id: i64,
+    pub project_name: String,
+}
 
-const SCHEMA: &str = "
+/// One step per version of the file. A file at version n still needs the steps
+/// from n on, so only ever add to the end.
+const MIGRATIONS: [&str; 2] = [
+    "
 CREATE TABLE projects (
     id       INTEGER PRIMARY KEY AUTOINCREMENT,
     name     TEXT NOT NULL,
@@ -133,7 +151,15 @@ CREATE TABLE settings (
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL
 );
-";
+",
+    // Pictures in notes. A note refers to one as <img data-image="id">.
+    "
+CREATE TABLE images (
+    id   INTEGER PRIMARY KEY AUTOINCREMENT,
+    data BLOB NOT NULL
+);
+",
+];
 
 pub fn open(path: &Path) -> Result<Connection> {
     prepare(Connection::open(path)?)
@@ -144,15 +170,18 @@ fn prepare(mut conn: Connection) -> Result<Connection> {
     conn.pragma_update(None, "synchronous", "NORMAL")?;
     conn.pragma_update(None, "foreign_keys", true)?;
     let version: i64 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
-    if version > SCHEMA_VERSION {
+    let Some(missing) = usize::try_from(version).ok().and_then(|v| MIGRATIONS.get(v..)) else {
         return Err(Error::Invalid("This file was made by a newer version of TodoNote"));
-    }
-    if version == 0 {
+    };
+    if !missing.is_empty() {
         let tx = conn.transaction()?;
-        tx.execute_batch(SCHEMA)?;
-        tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
+        for step in missing {
+            tx.execute_batch(step)?;
+        }
+        tx.pragma_update(None, "user_version", MIGRATIONS.len() as i64)?;
         tx.commit()?;
     }
+    drop_unused_images(&mut conn)?;
     Ok(conn)
 }
 
@@ -426,6 +455,86 @@ pub fn empty_trash(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
+// ---------------------------------------------------------------- calendar
+
+pub fn list_due(conn: &Connection) -> Result<Vec<DueCard>> {
+    let mut q = conn.prepare(
+        "SELECT c.id, c.title, c.color, c.due, k.is_done, p.id, p.name
+         FROM cards c JOIN columns k ON k.id = c.column_id JOIN projects p ON p.id = k.project_id
+         WHERE c.due IS NOT NULL AND c.trashed_at IS NULL
+         ORDER BY c.due, k.is_done, p.position, k.position, c.position",
+    )?;
+    let rows = q.query_map([], |r| {
+        Ok(DueCard {
+            id: r.get(0)?,
+            title: r.get(1)?,
+            color: r.get(2)?,
+            due: r.get(3)?,
+            is_done: r.get(4)?,
+            project_id: r.get(5)?,
+            project_name: r.get(6)?,
+        })
+    })?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
+}
+
+pub fn set_due(conn: &Connection, id: i64, due: &str) -> Result<()> {
+    changed(conn.execute("UPDATE cards SET due = ?1 WHERE id = ?2", params![due, id])?)
+}
+
+// ----------------------------------------------------------------- pictures
+
+const MAX_IMAGE: usize = 25 * 1024 * 1024;
+
+/// The picture formats every webview can show, told apart by their first bytes.
+pub fn image_type(data: &[u8]) -> Option<&'static str> {
+    match data {
+        [0x89, b'P', b'N', b'G', ..] => Some("image/png"),
+        [0xff, 0xd8, 0xff, ..] => Some("image/jpeg"),
+        [b'G', b'I', b'F', b'8', ..] => Some("image/gif"),
+        [b'R', b'I', b'F', b'F', _, _, _, _, b'W', b'E', b'B', b'P', ..] => Some("image/webp"),
+        _ => None,
+    }
+}
+
+pub fn add_image(conn: &Connection, data: &[u8]) -> Result<i64> {
+    if image_type(data).is_none() {
+        return Err(Error::Invalid("Only PNG, JPEG, GIF and WebP pictures work here"));
+    }
+    if data.len() > MAX_IMAGE {
+        return Err(Error::Invalid("Pictures can be up to 25 MB"));
+    }
+    conn.execute("INSERT INTO images (data) VALUES (?1)", [data])?;
+    Ok(conn.last_insert_rowid())
+}
+
+pub fn get_image(conn: &Connection, id: i64) -> Result<Vec<u8>> {
+    Ok(conn.query_row("SELECT data FROM images WHERE id = ?1", [id], |r| r.get(0))?)
+}
+
+/// Deletes pictures that no note shows any more. This waits for the next start,
+/// because until then undo in the notepad can still bring a picture back.
+fn drop_unused_images(conn: &mut Connection) -> Result<()> {
+    let tx = conn.transaction()?;
+    let mut used = HashSet::new();
+    {
+        let mut q = tx.prepare("SELECT note FROM cards WHERE note LIKE '%data-image=%'")?;
+        let mut rows = q.query([])?;
+        while let Some(r) = rows.next()? {
+            let note: String = r.get(0)?;
+            for part in note.split("data-image=\"").skip(1) {
+                used.extend(part.split('"').next().and_then(|id| id.parse::<i64>().ok()));
+            }
+        }
+        for id in ids(&tx, "SELECT id FROM images WHERE id > ?1", 0)? {
+            if !used.contains(&id) {
+                tx.execute("DELETE FROM images WHERE id = ?1", [id])?;
+            }
+        }
+    }
+    Ok(tx.commit()?)
+}
+
 // --------------------------------------------------------------- checklist
 
 const ITEM_IDS: &str = "SELECT id FROM checklist_items WHERE card_id = ?1 ORDER BY position";
@@ -594,5 +703,45 @@ mod tests {
         assert_eq!((card.priority.as_deref(), card.due.as_deref()), (Some("high"), Some("2027-01-02")));
         drop(c);
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_file_from_the_first_version_is_upgraded() {
+        let c = Connection::open_in_memory().unwrap();
+        c.execute_batch(MIGRATIONS[0]).unwrap();
+        c.pragma_update(None, "user_version", 1).unwrap();
+        c.execute("INSERT INTO projects (name, position) VALUES ('Old', 0)", []).unwrap();
+        let c = prepare(c).unwrap();
+        assert_eq!(list_projects(&c).unwrap()[0].name, "Old");
+        add_image(&c, b"GIF89a").unwrap();
+        c.pragma_update(None, "user_version", 99).unwrap();
+        assert!(prepare(c).is_err());
+    }
+
+    #[test]
+    fn pictures_stay_while_a_note_shows_them() {
+        let (c, _, _, id) = setup();
+        let kept = add_image(&c, b"GIF89a kept").unwrap();
+        let unused = add_image(&c, b"GIF89a unused").unwrap();
+        assert!(add_image(&c, b"<svg>").is_err());
+        let note = format!("<p>x</p><img data-image=\"{kept}\">");
+        c.execute("UPDATE cards SET note = ?1 WHERE id = ?2", params![note, id[0]]).unwrap();
+        let c = prepare(c).unwrap();
+        assert_eq!(get_image(&c, kept).unwrap(), b"GIF89a kept");
+        assert!(get_image(&c, unused).is_err());
+    }
+
+    #[test]
+    fn calendar_lists_deadlines_of_every_project() {
+        let (mut c, _, _, id) = setup();
+        let other = create_project(&mut c, "Other").unwrap();
+        let col = load_board(&c, other.id).unwrap().columns[2].id;
+        let x = create_card(&c, col, "x").unwrap().id;
+        set_due(&c, id[0], "2027-02-01").unwrap();
+        set_due(&c, id[1], "2027-01-03").unwrap();
+        set_due(&c, x, "2027-01-02").unwrap();
+        trash_card(&mut c, id[1]).unwrap();
+        let got: Vec<_> = list_due(&c).unwrap().into_iter().map(|d| (d.title, d.project_name, d.is_done)).collect();
+        assert_eq!(got, [("x".into(), "Other".into(), true), ("a".into(), "Game".into(), false)]);
     }
 }

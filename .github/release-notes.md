@@ -1,4 +1,13 @@
-A project board with a notepad inside every todo. Everything stays on your computer.
+Projects and notes, with a page for every todo. Everything stays on your computer.
+
+**New in 0.2.0**
+
+- A new look, with every todo as a full page next to your list
+- Three views: Notes, Board and Calendar
+- Pictures in notes: paste, drop or pick a file
+- A new Windows installer: one window, one button
+
+Your existing projects and notes are kept when you update.
 
 **Which file do I need?**
 

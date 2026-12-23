@@ -6,9 +6,12 @@ import {
   type CardEdit,
   type ChecklistItem,
   type Column,
+  type DueCard,
   type Project,
   type Slot,
   type TrashedCard,
+  type View,
+  VIEWS,
 } from "./types";
 
 /*
@@ -28,8 +31,13 @@ type State = {
   projectId: number | null;
   columns: Column[];
   cards: Card[];
+  view: View;
+  /** The todo whose page covers the board or calendar. */
   openCardId: number | null;
-  sidebarOpen: boolean;
+  /** The todo last picked in the notes view. Use `shownCard` to read it. */
+  noteCardId: number | null;
+  /** Whether the notes view shows its list next to the page. */
+  listOpen: boolean;
   saving: boolean;
   notice: Notice | null;
   undo: Record<number, Undo[]>;
@@ -42,8 +50,10 @@ export const useStore = create<State>(() => ({
   projectId: null,
   columns: [],
   cards: [],
+  view: "notes",
   openCardId: null,
-  sidebarOpen: true,
+  noteCardId: null,
+  listOpen: true,
   saving: false,
   notice: null,
   undo: {},
@@ -57,10 +67,13 @@ const get = useStore.getState;
 let queue: Promise<unknown> = Promise.resolve();
 let waiting = 0;
 
-function call<T>(command: string, args?: Record<string, unknown>): Promise<T> {
+const call = <T>(command: string, args?: Record<string, unknown>) =>
+  enqueue(() => invoke<T>(command, args));
+
+function enqueue<T>(run: () => Promise<T>): Promise<T> {
   waiting++;
   set({ saving: true });
-  const result = queue.then(() => invoke<T>(command, args));
+  const result = queue.then(run);
   queue = result
     .catch(() => {})
     .then(() => {
@@ -114,8 +127,9 @@ export async function start() {
   try {
     const projects = await call<Project[]>("list_projects");
     const last = Number(await call<string | null>("get_setting", { key: "project" }));
-    const sidebar = await call<string | null>("get_setting", { key: "sidebar" });
-    set({ projects, sidebarOpen: sidebar !== "closed" });
+    const list = await call<string | null>("get_setting", { key: "sidebar" });
+    const saved = await call<string | null>("get_setting", { key: "view" });
+    set({ projects, listOpen: list !== "closed", view: VIEWS.find((v) => v === saved) ?? "notes" });
     const first = projects.find((p) => p.id === last) ?? projects[0];
     if (first) await openProject(first.id);
     set({ ready: true });
@@ -124,10 +138,16 @@ export async function start() {
   }
 }
 
-export function toggleSidebar() {
-  const sidebarOpen = !get().sidebarOpen;
-  set({ sidebarOpen });
-  remember("sidebar", sidebarOpen ? "open" : "closed");
+export function toggleList() {
+  if (get().view !== "notes") return;
+  const listOpen = !get().listOpen;
+  set({ listOpen });
+  remember("sidebar", listOpen ? "open" : "closed");
+}
+
+export function setView(view: View) {
+  set({ view, openCardId: null });
+  remember("view", view);
 }
 
 // ---------------------------------------------------------------- projects
@@ -135,7 +155,7 @@ export function toggleSidebar() {
 export async function openProject(id: number) {
   if (get().projectId === id) return;
   dropUndoNotice();
-  set({ projectId: id, columns: [], cards: [], openCardId: null });
+  set({ projectId: id, columns: [], cards: [], openCardId: null, noteCardId: null });
   remember("project", String(id));
   await reload().catch(report);
 }
@@ -215,12 +235,28 @@ export async function createCard(columnId: number, title: string) {
   try {
     const card = await call<Card>("create_card", { columnId, title });
     if (get().columns.some((c) => c.id === columnId)) set((s) => ({ cards: [...s.cards, card] }));
+    return card.id;
   } catch (e) {
     report(e);
+    return null;
   }
 }
 
-export const openCard = (id: number | null) => set({ openCardId: id });
+/** Opens a todo's page: next to the list in the notes view, on top of the others. */
+export function openCard(id: number) {
+  set((s) => ({ noteCardId: id, openCardId: s.view === "notes" ? null : id }));
+}
+
+export const closeCard = () => set({ openCardId: null });
+
+/** The notes view always has a page open, so it falls back to the first unfinished todo. */
+export function shownCard(s: State) {
+  if (s.view !== "notes") return s.cards.find((c) => c.id === s.openCardId);
+  const finished = new Set(s.columns.filter((c) => c.isDone).map((c) => c.id));
+  return (
+    s.cards.find((c) => c.id === s.noteCardId) ?? s.cards.find((c) => !finished.has(c.columnId)) ?? s.cards[0]
+  );
+}
 
 export function editCard(id: number, change: Partial<CardEdit>) {
   const card = get().cards.find((c) => c.id === id);
@@ -291,6 +327,41 @@ export async function undo() {
     await reload();
   } catch (e) {
     report(e);
+  }
+}
+
+// ---------------------------------------------------------------- calendar
+
+export const listDue = () => call<DueCard[]>("list_due");
+
+export async function setDue(id: number, due: string) {
+  set((s) => ({ cards: s.cards.map((c) => (c.id === id ? { ...c, due } : c)) }));
+  await call("set_due", { id, due });
+}
+
+export async function openFromCalendar(card: DueCard) {
+  await openProject(card.projectId);
+  if (get().projectId === card.projectId) openCard(card.id);
+}
+
+/** Adds a todo for a day to the first column of the open project. */
+export async function createDueCard(title: string, due: string) {
+  const column = get().columns[0];
+  if (!column) return;
+  const id = await createCard(column.id, title);
+  if (id !== null) editCard(id, { due });
+}
+
+// ---------------------------------------------------------------- pictures
+
+/** Stores a picture and gives back its id, or null after telling the user why not. */
+export async function addImage(file: Blob) {
+  try {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    return await enqueue(() => invoke<number>("add_image", bytes));
+  } catch (e) {
+    notify(`That picture wasn't added: ${e}`, { error: true });
+    return null;
   }
 }
 

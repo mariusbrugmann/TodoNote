@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 import * as React from "react";
 import { deleteColumn, moveColumn, updateColumn, useStore } from "@/lib/store";
 import type { Column } from "@/lib/types";
@@ -17,15 +17,9 @@ import {
   Select,
 } from "./ui";
 
-const DOT: Record<string, string> = {
-  amber: "bg-amber-500",
-  violet: "bg-violet-500",
-  emerald: "bg-emerald-500",
-  blue: "bg-blue-500",
-  rose: "bg-rose-500",
-};
+type Props = { column: Column; index: number; count: number; asList: boolean; onAdd: () => void };
 
-export function ColumnHeader({ column, index, count }: { column: Column; index: number; count: number }) {
+export function ColumnHeader({ column, index, count, asList, onAdd }: Props) {
   const total = useStore((s) => s.columns.length);
   const [renaming, setRenaming] = React.useState(false);
   const [deleting, setDeleting] = React.useState(false);
@@ -44,20 +38,30 @@ export function ColumnHeader({ column, index, count }: { column: Column; index: 
   }
 
   return (
-    <header className="flex h-9 shrink-0 items-center gap-2 pr-1 pb-1 pl-2">
-      <span aria-hidden className={cn("size-2 shrink-0 rounded-full", DOT[column.accent])} />
-      <h3 className="truncate text-[13px] font-semibold" onDoubleClick={() => setRenaming(true)}>
+    <header className="group flex h-9 shrink-0 items-center gap-2 pb-1 pl-2">
+      <h3 className={cn("truncate font-semibold", asList ? "text-[13px] text-muted-foreground" : "text-[15px]")} onDoubleClick={() => setRenaming(true)}>
         {column.name}
       </h3>
       <span
         aria-label={`${count} todos`}
-        className="ml-auto grid h-5 min-w-6 place-items-center rounded-full bg-accent px-1.5 text-xs text-muted-foreground tabular-nums"
+        className="text-[13px] text-muted-foreground tabular-nums"
       >
         {count}
       </span>
+      {asList && index > 0 && (
+        <IconButton label={`Add todo to ${column.name}`} className="ml-auto" onClick={onAdd}>
+          <Plus />
+        </IconButton>
+      )}
       <MenuRoot>
         <MenuTrigger asChild>
-          <IconButton label={`Options for ${column.name}`}>
+          <IconButton
+            label={`Options for ${column.name}`}
+            className={cn(
+              "ml-auto opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 data-[state=open]:opacity-100",
+              asList && index > 0 && "-ml-1",
+            )}
+          >
             <MoreHorizontal />
           </IconButton>
         </MenuTrigger>
@@ -66,10 +70,10 @@ export function ColumnHeader({ column, index, count }: { column: Column; index: 
             <Pencil /> Rename
           </MenuItem>
           <MenuItem disabled={index === 0} onSelect={() => moveColumn(column.id, index - 1)}>
-            <ArrowLeft /> Move left
+            {asList ? <ArrowUp /> : <ArrowLeft />} {asList ? "Move up" : "Move left"}
           </MenuItem>
           <MenuItem disabled={index === total - 1} onSelect={() => moveColumn(column.id, index + 1)}>
-            <ArrowRight /> Move right
+            {asList ? <ArrowDown /> : <ArrowRight />} {asList ? "Move down" : "Move right"}
           </MenuItem>
           <MenuCheck
             checked={column.isDone}

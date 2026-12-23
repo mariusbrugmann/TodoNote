@@ -1,10 +1,14 @@
 mod accent;
 mod db;
 
-use db::{Board, Card, CardEdit, ChecklistItem, Column, Project, TrashedCard};
+use db::{Board, Card, CardEdit, ChecklistItem, Column, DueCard, Project, TrashedCard};
 use rusqlite::Connection;
 use std::sync::Mutex;
-use tauri::{Manager, RunEvent, State};
+use tauri::{
+    http::{header, Response, StatusCode},
+    ipc::{InvokeBody, Request},
+    Manager, RunEvent, State,
+};
 
 /// The open database, or the reason it could not be opened. Keeping the error
 /// lets the window explain the problem instead of the app closing silently.
@@ -101,6 +105,38 @@ fn empty_trash(store: State<Store>) -> Reply<()> {
 }
 
 #[tauri::command]
+fn list_due(store: State<Store>) -> Reply<Vec<DueCard>> {
+    store.with(|c| db::list_due(c))
+}
+
+#[tauri::command]
+fn set_due(store: State<Store>, id: i64, due: String) -> Reply<()> {
+    store.with(|c| db::set_due(c, id, &due))
+}
+
+/// The picture arrives as raw bytes, which is much faster than a JSON list.
+#[tauri::command]
+fn add_image(store: State<Store>, request: Request) -> Reply<i64> {
+    let InvokeBody::Raw(data) = request.body() else {
+        return Err("A picture was expected".into());
+    };
+    store.with(|c| db::add_image(c, data))
+}
+
+/// Answers `note-image://localhost/<id>`, which is how notes load pictures.
+fn serve_image(store: &Store, path: &str) -> Response<Vec<u8>> {
+    let found = path.trim_start_matches('/').parse().ok().and_then(|id| store.with(|c| db::get_image(c, id)).ok());
+    let reply = match &found {
+        Some(data) => Response::builder()
+            .header(header::CONTENT_TYPE, db::image_type(data).unwrap_or("application/octet-stream"))
+            // An id is never used twice, so the webview can keep its copy.
+            .header(header::CACHE_CONTROL, "max-age=31536000, immutable"),
+        None => Response::builder().status(StatusCode::NOT_FOUND),
+    };
+    reply.body(found.unwrap_or_default()).expect("a valid response")
+}
+
+#[tauri::command]
 fn add_item(store: State<Store>, card_id: i64, text: String, index: usize) -> Reply<ChecklistItem> {
     store.with(|c| db::add_item(c, card_id, &text, index))
 }
@@ -132,6 +168,21 @@ fn open_store(app: &tauri::App) -> Reply<Connection> {
     db::open(&file).map_err(|e| format!("{}: {e}", file.display()))
 }
 
+/// The window is made here and not by the config, so that it can start in the
+/// page's own background color. Otherwise a dark window begins with a white flash.
+fn open_window(app: &tauri::App) -> tauri::Result<()> {
+    let config = &app.config().app.windows[0];
+    let window = tauri::WebviewWindowBuilder::from_config(app, config)?;
+    #[cfg(windows)]
+    let window = if accent::is_dark() {
+        window.background_color(tauri::window::Color(22, 22, 20, 255))
+    } else {
+        window
+    };
+    window.build()?;
+    Ok(())
+}
+
 pub fn run() {
     tauri::Builder::default()
         // Two copies would overwrite each other's notes, so a second launch
@@ -143,9 +194,13 @@ pub fn run() {
             }
         }))
         .plugin(tauri_plugin_opener::init())
+        .register_uri_scheme_protocol("note-image", |ctx, request| {
+            serve_image(&ctx.app_handle().state::<Store>(), request.uri().path())
+        })
         .setup(|app| {
             app.manage(Store(Mutex::new(open_store(app))));
             accent::watch(app.handle());
+            open_window(app)?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -165,6 +220,9 @@ pub fn run() {
             restore_card,
             list_trash,
             empty_trash,
+            list_due,
+            set_due,
+            add_image,
             add_item,
             update_item,
             delete_item,

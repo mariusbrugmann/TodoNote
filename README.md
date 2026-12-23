@@ -1,6 +1,6 @@
 # TodoNote
 
-A project board for your own computer. Each project has To Do, Doing and Done columns, and every todo opens into a notepad with a checklist. No account and no internet connection needed.
+Projects and notes for your own computer. Each project has To Do, Doing and Done columns, and every todo is a page with a checklist, formatted text and pictures. See a project as notes or as a board, and all your deadlines in a calendar. No account and no internet connection needed.
 
 Light and dark mode follow your system. On Windows the accent color does too, and both update while the app is open.
 
@@ -10,7 +10,7 @@ Every push to `main` builds the installers: `-setup.exe` for Windows, `.dmg` for
 
 They are not signed with a paid certificate, so Windows and macOS warn the first time someone opens them. `.github/release-notes.md` has text for the release page that explains how to continue.
 
-Their look comes from `src-tauri/installer`.
+Their look comes from `src-tauri/installer`: `window.nsh` is the Windows installer and uninstaller window, and the numbered folders hold its pictures for each display scale.
 
 ## Run it from source
 
@@ -43,15 +43,16 @@ The result is in `src-tauri/target/release/bundle`.
 | Keys | What it does |
 | --- | --- |
 | Ctrl/Cmd + Z | Undo the last move or delete (inside a note, undo typing) |
-| Ctrl/Cmd + \ | Show or hide the projects sidebar |
+| Ctrl/Cmd + 1, 2, 3 | Notes, Board, Calendar |
+| Ctrl/Cmd + \ | Show or hide the list next to a note |
 | Right-click a todo | Set or remove its deadline, edit it, or delete it |
-| Enter on a todo | Open its notepad |
+| Enter on a todo | Open its page |
 | Space on a todo | Pick it up, move it with the arrow keys, Space to drop, Escape to cancel |
-| Escape | Close the notepad, or cancel a drag |
+| Escape | Go back to the board or calendar, or cancel a drag |
 
 ## Where your data is
 
-Everything is in one SQLite file, `todonote.db`. To back it up, close TodoNote and copy the file.
+Everything, pictures included, is in one SQLite file, `todonote.db`. To back it up, close TodoNote and copy the file.
 
 - **Windows:** `%APPDATA%\app.todonote.desktop`
 - **macOS:** `~/Library/Application Support/app.todonote.desktop`

@@ -1,58 +1,61 @@
-import { CalendarDays, Flag, NotepadText } from "lucide-react";
-import { dueLabel, isOverdue, toKey } from "@/lib/dates";
+import { CalendarDays, Flag, Image, NotepadText } from "lucide-react";
+import { dueLabel, dueTone, isOverdue } from "@/lib/dates";
 import { titleOf, type Card } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-/** A neutral todo with its color as a bar on the side. */
-export function CardFace({
-  card,
-  finished,
-  floating,
-}: {
+type Props = {
   card: Card;
   finished?: boolean;
+  /** Without a box of its own, for the list. */
+  row?: boolean;
+  open?: boolean;
   floating?: boolean;
-}) {
+};
+
+/** A neutral todo with its color as a bar on the side. */
+export function CardFace({ card, finished, row, open, floating }: Props) {
   const done = card.checklist.filter((i) => i.done).length;
   const total = card.checklist.length;
-  const hasNote = card.note !== "" && card.note !== "<p></p>";
+  const hasPicture = card.note.includes("data-image=");
+  const hasNote = card.note !== "" && card.note !== "<p></p>" && !hasPicture;
   const late = !!card.due && !finished && isOverdue(card.due);
-  const today = !finished && card.due === toKey(new Date());
 
   return (
     <div
       data-note={card.color}
       className={cn(
-        "relative rounded-[9px] border border-border bg-card py-2.5 pr-3 pl-5 transition-colors hover:bg-card-hover",
+        "relative rounded-[9px] py-2 pr-3 pl-5 transition-colors",
+        row ? "hover:bg-accent" : "border border-border bg-card py-3 pl-6 hover:bg-card-hover",
+        open && "bg-white shadow-xs hover:bg-white dark:bg-white/10 dark:hover:bg-white/10",
         floating && "border-brand shadow-[0_20px_40px_-12px_rgb(0_0_0/0.5)]",
       )}
     >
       <span
         aria-hidden
-        className="absolute inset-y-2.5 left-2 w-[3px] rounded-full bg-note transition-colors"
+        className={cn(
+          "absolute inset-y-2.5 left-2 w-[3.5px] rounded-full bg-note transition-colors",
+          !row && "inset-y-3 left-2.5",
+          finished && "opacity-50",
+        )}
       />
-      <p className="text-[13.5px] leading-snug font-medium wrap-anywhere">{titleOf(card)}</p>
-      {(card.priority || card.due || total > 0 || hasNote) && (
-        <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs text-muted-foreground tabular-nums [&_svg]:size-3.5">
+      <p
+        className={cn(
+          "text-[14px] leading-snug font-medium wrap-anywhere",
+          finished && "text-muted-foreground",
+        )}
+      >
+        {titleOf(card)}
+      </p>
+      {(card.priority || card.due || total > 0 || hasNote || hasPicture) && (
+        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-muted-foreground tabular-nums [&_svg]:size-3.5">
           {card.due && (
-            <span
-              className={cn(
-                "flex h-[22px] items-center gap-1 rounded-[6px] bg-accent px-1.5",
-                today && "bg-soon-soft font-medium text-soon",
-                late && "bg-danger-soft font-medium text-danger",
-              )}
-            >
+            <span className={cn("flex items-center gap-1", dueTone(card.due, !!finished))}>
               <CalendarDays aria-hidden />
               {late ? `Overdue, ${dueLabel(card.due)}` : dueLabel(card.due)}
             </span>
           )}
           {card.priority && (
-            <span
-              className={cn(
-                "flex items-center gap-1",
-                card.priority === "high" && "font-medium text-foreground",
-              )}
-            >
+            <span className="flex items-center gap-1">
               <Flag aria-hidden fill={card.priority === "high" ? "currentColor" : "none"} />
               {{ low: "Low", medium: "Medium", high: "High" }[card.priority]}
             </span>
@@ -64,6 +67,7 @@ export function CardFace({
             </span>
           )}
           {hasNote && <NotepadText role="img" aria-label="Has a note" />}
+          {hasPicture && <Image role="img" aria-label="Has a note with pictures" />}
         </div>
       )}
     </div>

@@ -17,6 +17,13 @@ export function daysFromToday(n: number) {
 
 export const isOverdue = (key: string) => key < toKey(new Date());
 
+/** The text color for a deadline: red once missed, amber today and tomorrow. */
+export function dueTone(key: string | null, finished: boolean) {
+  if (!key || finished) return "";
+  if (isOverdue(key)) return "text-danger";
+  return key <= toKey(daysFromToday(1)) ? "text-soon" : "";
+}
+
 export function dueLabel(key: string) {
   if (key === toKey(daysFromToday(0))) return "Today";
   if (key === toKey(daysFromToday(1))) return "Tomorrow";

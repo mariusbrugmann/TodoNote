@@ -13,7 +13,7 @@ export type Card = {
   id: number;
   columnId: number;
   title: string;
-  /** HTML from the notepad. */
+  /** HTML from the notepad. Pictures are <img data-image="id">. */
   note: string;
   color: Color;
   priority: Priority | null;
@@ -30,6 +30,20 @@ export type TrashedCard = {
   projectId: number;
   projectName: string;
 };
+
+/** A todo with a deadline, from any project. */
+export type DueCard = {
+  id: number;
+  title: string;
+  color: Color;
+  due: string;
+  isDone: boolean;
+  projectId: number;
+  projectName: string;
+};
+
+export const VIEWS = ["notes", "board", "calendar"] as const;
+export type View = (typeof VIEWS)[number];
 
 /** A place on the board: before the card now at `index`, not counting the moved card. */
 export type Slot = { columnId: number; index: number };

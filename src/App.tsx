@@ -1,12 +1,24 @@
 import { TooltipProvider } from "@radix-ui/react-tooltip";
-import { PanelLeftOpen, Undo2, X } from "lucide-react";
+import { Undo2, X } from "lucide-react";
 import * as React from "react";
 import { Board } from "@/components/Board";
-import { NotePanel } from "@/components/NotePanel";
-import { Sidebar } from "@/components/Sidebar";
+import { CalendarView } from "@/components/CalendarView";
+import { Header } from "@/components/Header";
+import { NotePage } from "@/components/NotePage";
 import { Button, IconButton, Tooltip } from "@/components/ui";
 import { followAccent } from "@/lib/accent";
-import { createProject, dismissNotice, openCard, start, toggleSidebar, undo, useStore } from "@/lib/store";
+import {
+  closeCard,
+  createProject,
+  dismissNotice,
+  setView,
+  shownCard,
+  start,
+  toggleList,
+  undo,
+  useStore,
+} from "@/lib/store";
+import { VIEWS } from "@/lib/types";
 import { cn, shortcut } from "@/lib/utils";
 
 let started = false;
@@ -14,8 +26,7 @@ let started = false;
 export function App() {
   const ready = useStore((s) => s.ready);
   const fatal = useStore((s) => s.fatal);
-  const project = useStore((s) => s.projects.find((p) => p.id === s.projectId));
-  const card = useStore((s) => s.cards.find((c) => c.id === s.openCardId));
+  const projectId = useStore((s) => s.projectId);
 
   React.useEffect(() => {
     if (!started) {
@@ -46,21 +57,7 @@ export function App() {
 
   return (
     <TooltipProvider delayDuration={400}>
-      <div className="relative isolate flex h-full">
-        <div aria-hidden className="grid-backdrop absolute inset-0 -z-10" />
-        <Sidebar />
-        <main className="flex min-w-0 flex-1 flex-col">
-          {project ? (
-            <>
-              <BoardHeader name={project.name} />
-              <Board key={project.id} />
-            </>
-          ) : (
-            <Welcome />
-          )}
-        </main>
-        {card && <NotePanel key={card.id} card={card} />}
-      </div>
+      <main className="relative isolate h-full">{projectId === null ? <Welcome /> : <Project key={projectId} />}</main>
       <NoticeBar />
     </TooltipProvider>
   );
@@ -80,48 +77,93 @@ function useShortcuts() {
         undo();
       } else if (mod && e.key === "\\") {
         e.preventDefault();
-        toggleSidebar();
+        toggleList();
+      } else if (mod && VIEWS[Number(e.key) - 1] && !inDialog && useStore.getState().projectId !== null) {
+        e.preventDefault();
+        setView(VIEWS[Number(e.key) - 1]);
       } else if (e.key === "Escape" && !inDialog) {
-        openCard(null);
+        closeCard();
       }
     };
     // The webview's own menu (Reload, Save as…) only makes sense in text fields.
     const onMenu = (e: MouseEvent) => {
       if (!(e.target as HTMLElement).closest("input, textarea, .ProseMirror")) e.preventDefault();
     };
+    // A file dropped next to the notepad must not replace the whole app.
+    const onFile = (e: DragEvent) => {
+      if (!(e.target as HTMLElement).closest?.(".ProseMirror")) e.preventDefault();
+    };
+    window.addEventListener("dragover", onFile);
+    window.addEventListener("drop", onFile);
     window.addEventListener("keydown", onKey);
     window.addEventListener("contextmenu", onMenu);
     return () => {
+      window.removeEventListener("dragover", onFile);
+      window.removeEventListener("drop", onFile);
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("contextmenu", onMenu);
     };
   }, []);
 }
 
-function BoardHeader({ name }: { name: string }) {
-  const sidebarOpen = useStore((s) => s.sidebarOpen);
+function Project() {
+  const view = useStore((s) => s.view);
+  const listOpen = useStore((s) => s.listOpen);
+  const loaded = useStore((s) => s.columns.length > 0);
+  const card = useStore(shownCard);
+  const page = card && <NotePage key={card.id} card={card} />;
+
+  if (view === "notes") {
+    // Without a todo the list is the only way on, so it cannot stay hidden.
+    const showList = listOpen || !card;
+    return (
+      <div className="flex h-full">
+        <aside
+          aria-label="List"
+          inert={!showList}
+          className={cn(
+            "shrink-0 overflow-hidden border-border bg-side transition-[width] duration-200 ease-out",
+            showList ? "w-85 border-r max-[880px]:w-64" : "w-0",
+          )}
+        >
+          <div className="flex h-full w-85 flex-col gap-3 max-[880px]:w-64 [&>header]:w-full">
+            <Header />
+            <Board list />
+          </div>
+        </aside>
+        {page ||
+          (loaded && (
+            <div className="m-auto max-w-80 p-6 text-center">
+              <h2 className="text-xl font-bold">No todos yet</h2>
+              <p className="mt-1.5 leading-relaxed text-muted-foreground">
+                Add one to the list. It opens here as a page for your ideas, steps and pictures.
+              </p>
+            </div>
+          ))}
+      </div>
+    );
+  }
+  if (page) return page;
+  return (
+    <div className="flex h-full flex-col gap-3">
+      {view === "board" && <div aria-hidden className="grid-backdrop absolute inset-0 -z-10" />}
+      <div className="flex items-end justify-between">
+        <Header />
+        <UndoButton />
+      </div>
+      {view === "board" ? <Board /> : <CalendarView />}
+    </div>
+  );
+}
+
+function UndoButton() {
   const canUndo = useStore((s) => (s.undo[s.projectId!] ?? []).length > 0);
   return (
-    <header className="flex h-14 shrink-0 items-center gap-2 px-5">
-      {!sidebarOpen && (
-        <Tooltip label="Show projects" keys={shortcut("\\")} side="bottom">
-          <IconButton label="Show projects" className="-ml-1.5" onClick={toggleSidebar}>
-            <PanelLeftOpen />
-          </IconButton>
-        </Tooltip>
-      )}
-      <h1 className="truncate text-[19px] font-semibold tracking-[-0.01em]">{name}</h1>
-      <Tooltip label="Undo move or delete" keys={shortcut("Z")} side="bottom">
-        <IconButton
-          label="Undo move or delete"
-          className="ml-auto"
-          disabled={!canUndo}
-          onClick={() => undo()}
-        >
-          <Undo2 />
-        </IconButton>
-      </Tooltip>
-    </header>
+    <Tooltip label="Undo move or delete" keys={shortcut("Z")} side="bottom">
+      <IconButton label="Undo move or delete" className="mr-4 mb-1" disabled={!canUndo} onClick={() => undo()}>
+        <Undo2 />
+      </IconButton>
+    </Tooltip>
   );
 }
 
@@ -129,15 +171,15 @@ function Welcome() {
   const [name, setName] = React.useState("");
   return (
     <form
-      className="m-auto w-full max-w-100 rounded-[14px] border border-border bg-panel p-6"
+      className="absolute inset-0 m-auto h-fit w-full max-w-108 p-6"
       onSubmit={(e) => {
         e.preventDefault();
         if (name.trim()) createProject(name);
       }}
     >
-      <h1 className="text-xl font-semibold">What are you working on?</h1>
+      <h1 className="text-[28px] leading-tight font-bold tracking-[-0.02em]">What are you working on?</h1>
       <p className="mt-1.5 leading-relaxed text-muted-foreground">
-        Name a project and it gets its own board with To Do, Doing and Done.
+        Name a project. You get To Do, Doing and Done, and a page for notes in every todo.
       </p>
       <div className="mt-4 flex gap-2">
         <input

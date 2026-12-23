@@ -87,6 +87,10 @@ export function Select({ className, ...props }: React.ComponentProps<"select">) 
   );
 }
 
+/** A small labelled control, like the due date under a todo's title. */
+export const CHIP =
+  "-ml-2 flex h-8 items-center gap-1.5 rounded-[8px] px-2 text-[13.5px] text-muted-foreground transition-colors hover:bg-accent data-[state=open]:bg-accent [&_svg]:size-4";
+
 export const MenuRoot = Menu.Root;
 export const MenuTrigger = Menu.Trigger;
 

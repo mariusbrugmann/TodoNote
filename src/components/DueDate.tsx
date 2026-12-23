@@ -1,28 +1,32 @@
 import * as Popover from "@radix-ui/react-popover";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import * as React from "react";
-import { daysFromToday, dueLabel, fromKey, toKey } from "@/lib/dates";
+import { daysFromToday, dueLabel, dueTone, fromKey, toKey } from "@/lib/dates";
 import { cn } from "@/lib/utils";
-import { Button, IconButton } from "./ui";
+import { Button, CHIP, IconButton } from "./ui";
 
 /** Our own calendar, because the built-in date field differs on each system. */
 export function DueDate({
   value,
+  finished,
   onChange,
 }: {
   value: string | null;
+  finished: boolean;
   onChange: (due: string | null) => void;
 }) {
   const [open, setOpen] = React.useState(false);
+  const tone = dueTone(value, finished);
   const pick = (due: string | null) => {
     onChange(due);
     setOpen(false);
   };
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
-      <Popover.Trigger className="-ml-2 flex h-8 items-center gap-2 rounded-[8px] px-2 font-medium transition-colors hover:bg-accent data-[state=open]:bg-accent">
-        <CalendarDays aria-hidden className="size-4 text-muted-foreground" />
-        {value ? dueLabel(value) : <span className="font-normal text-muted-foreground">Add a date</span>}
+      <Popover.Trigger aria-label={value ? `Due ${dueLabel(value)}` : "Add a date"}
+        className={cn(CHIP, tone)}>
+        <CalendarDays aria-hidden />
+        {value ? (tone === "text-danger" ? `Overdue, ${dueLabel(value)}` : dueLabel(value)) : "Add a date"}
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content
