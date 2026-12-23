@@ -1,0 +1,4 @@
+/Applications/TodoNote.app: valid on disk
+/Applications/TodoNote.app: satisfies its Designated Requirement
+x86_64 arm64
+1382 todonote
