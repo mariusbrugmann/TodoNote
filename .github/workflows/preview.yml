@@ -5,30 +5,16 @@ on:
 permissions:
   contents: write
 jobs:
-  mac:
+  windows:
     if: ${{ !startsWith(github.event.head_commit.message, 'shots') }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-15-intel, macos-15]
-    runs-on: ${{ matrix.os }}
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with: { node-version: 22, cache: npm }
-      - uses: dtolnay/rust-toolchain@stable
-        with: { targets: "aarch64-apple-darwin,x86_64-apple-darwin" }
-      - run: npm ci
-      - run: npm run tauri build -- --target universal-apple-darwin
-        env: { TAURI_BUNDLER_DMG_IGNORE_CI: "true" }
-      - run: |
-          D=out/${{ matrix.os }}; mkdir -p $D; cp src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg $D/
-          open $D/*.dmg; sleep 12; screencapture -x $D/dmg.png || true
-          { ls -la /Volumes/TodoNote*; ls -la /Volumes/TodoNote*/.background; } > $D/info.txt 2>&1 || true
-          cp -R /Volumes/TodoNote*/TodoNote.app /Applications/
-          { codesign -v --verbose=2 /Applications/TodoNote.app; lipo -archs /Applications/TodoNote.app/Contents/MacOS/*; } >> $D/info.txt 2>&1 || true
-          open /Applications/TodoNote.app; sleep 10; { pgrep -l todonote || echo "not running"; } >> $D/info.txt; screencapture -x $D/app.png || true
+      - run: ./preview.ps1
+        shell: powershell
       - if: always()
+        shell: bash
         run: |
-          cp -R out /tmp/out; git config user.name ci; git config user.email ci@localhost
-          for i in 1 2 3; do git fetch origin claude/installer-preview && git checkout -f -B claude/installer-preview FETCH_HEAD && mkdir -p out && cp -R /tmp/out/* out/ && git add -f out && git commit -m "shots ${{ matrix.os }}" && git push origin HEAD:claude/installer-preview && break; sleep 5; done
+          cp -R shots /tmp/s; git config user.name ci; git config user.email ci@localhost
+          git fetch origin claude/installer-preview && git checkout -f -B claude/installer-preview FETCH_HEAD
+          rm -rf shots; cp -R /tmp/s shots && git add -A -f shots && git commit -m "shots" && git push origin HEAD:claude/installer-preview
