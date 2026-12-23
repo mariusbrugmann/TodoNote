@@ -4,17 +4,34 @@ on:
     branches: [claude/installer-preview]
 permissions:
   contents: write
+  actions: read
+env:
+  GH_TOKEN: ${{ github.token }}
+  RUN: "51219161138"
 jobs:
-  windows:
+  test:
     if: ${{ !startsWith(github.event.head_commit.message, 'shots') }}
-    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include: [{ os: windows-latest, name: Windows }, { os: macos-15-intel, name: macOS }, { os: ubuntu-22.04, name: Linux }]
+    runs-on: ${{ matrix.os }}
+    defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@v7
-      - run: ./preview.ps1
+      - run: |
+          mkdir -p new shots; gh run download $RUN -n TodoNote-${{ matrix.name }} -D dl
+          find dl -type f \( -name '*.exe' -o -name '*.dmg' -o -name '*.deb' -o -name 'TodoNote*.AppImage' \) -exec cp {} new/ \;; ls -la new
+      - if: matrix.name == 'Windows'
         shell: powershell
-      - if: always()
-        shell: bash
+        run: Copy-Item new\*-setup.exe setup.exe; .\preview.ps1
+      - if: matrix.name == 'macOS'
         run: |
-          cp -R shots /tmp/s; git config user.name ci; git config user.email ci@localhost
-          git fetch origin claude/installer-preview && git checkout -f -B claude/installer-preview FETCH_HEAD
-          rm -rf shots; cp -R /tmp/s shots && git add -A -f shots && git commit -m "shots" && git push origin HEAD:claude/installer-preview
+          open new/*.dmg; sleep 10; screencapture -x shots/mac-dmg.png || true
+          cp -R /Volumes/TodoNote*/TodoNote.app /Applications/
+          { codesign -v --verbose=2 /Applications/TodoNote.app; lipo -archs /Applications/TodoNote.app/Contents/MacOS/*; } > shots/mac.txt 2>&1 || true
+          open /Applications/TodoNote.app; sleep 10; { pgrep -l todonote || echo "not running"; } >> shots/mac.txt; screencapture -x shots/mac-app.png || true
+      - if: always()
+        run: |
+          T=$(mktemp -d); cp -R new shots $T/; git config user.name ci; git config user.email ci@localhost
+          for i in 1 2 3 4 5; do git fetch origin claude/installer-preview && git checkout -f -B claude/installer-preview FETCH_HEAD && mkdir -p downloads shots && cp -R $T/new/* downloads/ && (cp -R $T/shots/* shots/ || true) && git add -A -f downloads shots && git commit -m "shots ${{ matrix.name }}" && git push origin HEAD:claude/installer-preview && break; sleep 4; done
